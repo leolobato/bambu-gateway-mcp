@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Awaitable, Callable
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp import Context, FastMCP
 from pydantic import BaseModel
 
 from .config import load_settings
@@ -135,7 +135,7 @@ async def get_print_session(session_id: str) -> dict:
 
 
 @mcp.tool()
-async def start_print(session_id: str, ctx) -> dict:
+async def start_print(session_id: str, ctx: Context) -> dict:
     """Start printing a configured, sliced session — ASKS YOU TO APPROVE FIRST.
 
     Prompts for explicit confirmation in this conversation (elicitation) and

@@ -101,8 +101,11 @@ class GatewayClient:
             data["process_overrides"] = json.dumps(process_overrides)
         if filament_overrides:
             data["filament_overrides"] = json.dumps(filament_overrides)
-        with open(model_path, "rb") as fh:
-            file_bytes = fh.read()
+        try:
+            with open(model_path, "rb") as fh:
+                file_bytes = fh.read()
+        except OSError as e:
+            raise GatewayError(0, f"cannot read model file {model_path!r}: {e}")
         filename = os.path.basename(model_path)
         files = {"file": (filename, file_bytes, "application/octet-stream")}
         return await self._post("/api/print-sessions", data=data, files=files)
