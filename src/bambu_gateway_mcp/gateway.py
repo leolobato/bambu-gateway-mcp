@@ -56,3 +56,17 @@ class GatewayClient:
 
     async def _post(self, path: str, *, data=None, files=None, json=None) -> Any:
         return await self._request("POST", path, data=data, files=files, json=json)
+
+    async def list_printers(self) -> list[dict]:
+        data = await self._get("/api/printers")
+        # Gateway wraps the list as {"printers": [...]}.
+        return data.get("printers", []) if isinstance(data, dict) else data
+
+    async def get_ams(self, printer_id: str):
+        return await self._get("/api/ams", params={"printer_id": printer_id})
+
+    async def list_filaments(self) -> list[dict]:
+        return await self._get("/api/slicer/filaments")
+
+    async def list_processes(self) -> list[dict]:
+        return await self._get("/api/slicer/processes")
