@@ -69,9 +69,11 @@ class _ConfirmPrint(BaseModel):
 
 async def _start_print(
     session_id: str, confirm: Callable[[], Awaitable[bool]],
+    *, session: dict | None = None,
 ) -> dict:
     gw = get_gateway()
-    session = await gw.get_print_session(session_id)
+    if session is None:
+        session = await gw.get_print_session(session_id)
     if not session.get("sliced"):
         return {"started": False, "reason": "session is not sliced yet"}
     approved = await confirm()
@@ -155,7 +157,7 @@ async def start_print(session_id: str, ctx) -> dict:
         data = getattr(result, "data", None)
         return action == "accept" and bool(getattr(data, "confirm", False))
 
-    return await _start_print(session_id, confirm)
+    return await _start_print(session_id, confirm, session=session)
 
 
 def main() -> None:
