@@ -285,8 +285,8 @@ git commit -m "feat: scaffold bambu-gateway-mcp + gateway HTTP client"
 **Interfaces:**
 - Consumes: `GatewayClient._get` (Task 1).
 - Produces on `GatewayClient`:
-  - `async def list_printers() -> list[dict]` → `GET /api/printers`.
-  - `async def get_ams(printer_id: str) -> Any` → `GET /api/ams` with `params={"printer_id": printer_id}`.
+  - `async def list_printers() -> list[dict]` → `GET /api/printers`. **The gateway returns `{"printers": [...]}` (wrapped); unwrap and return the inner list.**
+  - `async def get_ams(printer_id: str) -> Any` → `GET /api/ams` with `params={"printer_id": printer_id}`. Returns the raw `{"printer_id": ..., "trays": [...]}` dict (the agent reads `trays`); do NOT unwrap.
   - `async def list_filaments() -> list[dict]` → `GET /api/slicer/filaments`.
   - `async def list_processes() -> list[dict]` → `GET /api/slicer/processes`.
 
@@ -304,8 +304,10 @@ from tests.conftest import make_client
 async def test_list_printers():
     def handler(request):
         assert request.url.path == "/api/printers"
-        return httpx.Response(200, json=[{"id": "S1", "name": "P", "machine_model": "GM020", "default_plate_type": "textured_pei_plate"}])
+        # The real gateway wraps the list: {"printers": [...]}
+        return httpx.Response(200, json={"printers": [{"id": "S1", "name": "P", "machine_model": "GM020", "default_plate_type": "textured_pei_plate"}]})
     out = await make_client(handler).list_printers()
+    assert isinstance(out, list)
     assert out[0]["default_plate_type"] == "textured_pei_plate"
 
 
@@ -315,9 +317,10 @@ async def test_get_ams_passes_printer_id():
     def handler(request):
         assert request.url.path == "/api/ams"
         seen["pid"] = request.url.params.get("printer_id")
-        return httpx.Response(200, json={"units": []})
-    await make_client(handler).get_ams("S1")
+        return httpx.Response(200, json={"printer_id": "S1", "trays": []})
+    out = await make_client(handler).get_ams("S1")
     assert seen["pid"] == "S1"
+    assert out["trays"] == []
 
 
 @pytest.mark.asyncio
@@ -339,7 +342,9 @@ Expected: FAIL (methods missing).
 Add to `GatewayClient`:
 ```python
     async def list_printers(self) -> list[dict]:
-        return await self._get("/api/printers")
+        data = await self._get("/api/printers")
+        # Gateway wraps the list as {"printers": [...]}.
+        return data.get("printers", []) if isinstance(data, dict) else data
 
     async def get_ams(self, printer_id: str):
         return await self._get("/api/ams", params={"printer_id": printer_id})
