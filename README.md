@@ -15,7 +15,6 @@ cp .env.example .env
 | Variable | Default | Description |
 |---|---|---|
 | `GATEWAY_BASE_URL` | — | URL of the bambu-gateway instance, e.g. `http://10.0.1.9:4844` |
-| `GATEWAY_TOKEN` | *(empty)* | Optional bearer token if the gateway requires auth |
 
 ## Running
 

@@ -19,7 +19,6 @@ Add to your `.claude/mcp.json` or MCP configuration:
 
 Replace:
 - `GATEWAY_BASE_URL` with your bambu-gateway instance URL
-- `GATEWAY_TOKEN` (optional) if your gateway requires authentication
 
 ## Usage
 

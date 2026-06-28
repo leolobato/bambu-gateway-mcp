@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from bambu_gateway_mcp.gateway import GatewayClient, GatewayError
+from bambu_gateway_mcp.gateway import GatewayError
 from tests.conftest import make_client
 
 
@@ -21,15 +21,3 @@ async def test_non_2xx_raises_gateway_error():
         await make_client(handler)._get("/api/x")
     assert exc.value.status == 404
     assert "nope" in exc.value.detail
-
-
-@pytest.mark.asyncio
-async def test_token_sets_bearer_header():
-    seen = {}
-    def handler(request):
-        seen["auth"] = request.headers.get("authorization")
-        return httpx.Response(200, json={})
-    c = GatewayClient("http://gw.test", token="secret",
-                      transport=httpx.MockTransport(handler))
-    await c._get("/api/health")
-    assert seen["auth"] == "Bearer secret"

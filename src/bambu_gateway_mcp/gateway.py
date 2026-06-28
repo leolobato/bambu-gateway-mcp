@@ -18,16 +18,12 @@ class GatewayClient:
     """Thin async HTTP client for the bambu-gateway API."""
 
     def __init__(
-        self, base_url: str, *, token: str = "", timeout: float = 30.0,
+        self, base_url: str, *, timeout: float = 30.0,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
-        self._token = token
         self._timeout = timeout
         self._transport = transport
-
-    def _headers(self) -> dict[str, str]:
-        return {"Authorization": f"Bearer {self._token}"} if self._token else {}
 
     async def _request(self, method: str, path: str, **kw: Any) -> Any:
         url = f"{self._base_url}{path}"
@@ -35,7 +31,7 @@ class GatewayClient:
             async with httpx.AsyncClient(
                 timeout=self._timeout, transport=self._transport,
             ) as client:
-                resp = await client.request(method, url, headers=self._headers(), **kw)
+                resp = await client.request(method, url, **kw)
         except httpx.HTTPError as e:
             raise GatewayError(0, f"unreachable: {e}")
         if resp.status_code // 100 != 2:

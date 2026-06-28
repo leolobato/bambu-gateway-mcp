@@ -25,7 +25,7 @@ def get_gateway() -> GatewayClient:
         if not s.gateway_base_url:
             raise RuntimeError("GATEWAY_BASE_URL is not set")
         _gateway = GatewayClient(
-            s.gateway_base_url, token=s.gateway_token, timeout=s.request_timeout,
+            s.gateway_base_url, timeout=s.request_timeout,
         )
     return _gateway
 
