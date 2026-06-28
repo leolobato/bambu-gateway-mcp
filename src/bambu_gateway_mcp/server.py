@@ -1,0 +1,119 @@
+from __future__ import annotations
+
+from mcp.server.fastmcp import FastMCP
+
+from .config import load_settings
+from .gateway import GatewayClient
+
+mcp = FastMCP("bambu-gateway")
+
+_gateway: GatewayClient | None = None
+
+
+def set_gateway(client: GatewayClient) -> None:
+    global _gateway
+    _gateway = client
+
+
+def get_gateway() -> GatewayClient:
+    global _gateway
+    if _gateway is None:
+        s = load_settings()
+        if not s.gateway_base_url:
+            raise RuntimeError("GATEWAY_BASE_URL is not set")
+        _gateway = GatewayClient(
+            s.gateway_base_url, token=s.gateway_token, timeout=s.request_timeout,
+        )
+    return _gateway
+
+
+# --- tool bodies (called directly by tests) ---
+
+async def _list_printers() -> list[dict]:
+    return await get_gateway().list_printers()
+
+async def _get_ams(printer_id: str):
+    return await get_gateway().get_ams(printer_id)
+
+async def _list_filaments() -> list[dict]:
+    return await get_gateway().list_filaments()
+
+async def _list_processes() -> list[dict]:
+    return await get_gateway().list_processes()
+
+async def _create_print_session(
+    *, model_path: str, printer_id: str, slice: bool = False,
+    machine_profile: str = "", process_profile: str = "",
+    plate_type: str = "", plate_id: int | None = None, copies: int | None = None,
+    filament_profiles: dict | None = None, process_overrides: dict | None = None,
+    filament_overrides: dict | None = None,
+) -> dict:
+    return await get_gateway().create_print_session(
+        model_path=model_path, printer_id=printer_id, slice=slice,
+        machine_profile=machine_profile, process_profile=process_profile,
+        plate_type=plate_type, plate_id=plate_id, copies=copies,
+        filament_profiles=filament_profiles, process_overrides=process_overrides,
+        filament_overrides=filament_overrides,
+    )
+
+async def _get_print_session(session_id: str) -> dict:
+    return await get_gateway().get_print_session(session_id)
+
+
+# --- MCP tool registrations (thin wrappers) ---
+
+@mcp.tool()
+async def list_printers() -> list[dict]:
+    """List the user's configured printers (id, name, machine, default plate, online)."""
+    return await _list_printers()
+
+@mcp.tool()
+async def get_ams(printer_id: str):
+    """Get the AMS tray/filament state for a printer so you can pick tray slots."""
+    return await _get_ams(printer_id)
+
+@mcp.tool()
+async def list_filaments() -> list[dict]:
+    """List available slicer filament profiles (for explicit overrides)."""
+    return await _list_filaments()
+
+@mcp.tool()
+async def list_processes() -> list[dict]:
+    """List available slicer process profiles (for explicit overrides)."""
+    return await _list_processes()
+
+@mcp.tool()
+async def create_print_session(
+    model_path: str, printer_id: str, slice: bool = False,
+    machine_profile: str = "", process_profile: str = "",
+    plate_type: str = "", plate_id: int | None = None, copies: int | None = None,
+    filament_profiles: dict | None = None, process_overrides: dict | None = None,
+    filament_overrides: dict | None = None,
+) -> dict:
+    """Configure a print from a local model file (.3mf/.stl) on a printer.
+
+    Returns {job_id, sliced, handoff_url}. Share handoff_url with the user to
+    review/tweak/print in the browser. Does NOT print. Pass slice=true to
+    pre-slice (so the handoff lands ready-to-print). filament_profiles maps a
+    filament slot index to {"profile_setting_id": ..., "tray_slot": ...}.
+    """
+    return await _create_print_session(
+        model_path=model_path, printer_id=printer_id, slice=slice,
+        machine_profile=machine_profile, process_profile=process_profile,
+        plate_type=plate_type, plate_id=plate_id, copies=copies,
+        filament_profiles=filament_profiles, process_overrides=process_overrides,
+        filament_overrides=filament_overrides,
+    )
+
+@mcp.tool()
+async def get_print_session(session_id: str) -> dict:
+    """Get a print session's status (incl. whether it's sliced) and handoff_url."""
+    return await _get_print_session(session_id)
+
+
+def main() -> None:
+    mcp.run()
+
+
+if __name__ == "__main__":
+    main()
