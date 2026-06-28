@@ -38,11 +38,20 @@ async def _list_printers() -> list[dict]:
 async def _get_ams(printer_id: str):
     return await get_gateway().get_ams(printer_id)
 
-async def _list_filaments() -> list[dict]:
-    return await get_gateway().list_filaments()
+async def _machine_for_printer(printer_id: str) -> str:
+    """Resolve a printer_id to its slicer machine model (e.g. "GM020")."""
+    for p in await get_gateway().list_printers():
+        if p.get("id") == printer_id:
+            return p.get("machine_model", "")
+    raise ValueError(f"unknown printer_id: {printer_id!r}")
 
-async def _list_processes() -> list[dict]:
-    return await get_gateway().list_processes()
+async def _list_filaments(printer_id: str = "") -> list[dict]:
+    machine = await _machine_for_printer(printer_id) if printer_id else ""
+    return await get_gateway().list_filaments(machine=machine)
+
+async def _list_processes(printer_id: str = "") -> list[dict]:
+    machine = await _machine_for_printer(printer_id) if printer_id else ""
+    return await get_gateway().list_processes(machine=machine)
 
 async def _create_print_session(
     *, model_path: str, printer_id: str, slice: bool = False,
@@ -96,14 +105,24 @@ async def get_ams(printer_id: str):
     return await _get_ams(printer_id)
 
 @mcp.tool()
-async def list_filaments() -> list[dict]:
-    """List available slicer filament profiles (for explicit overrides)."""
-    return await _list_filaments()
+async def list_filaments(printer_id: str = "") -> list[dict]:
+    """List available slicer filament profiles (for explicit overrides).
+
+    Pass printer_id to return only profiles compatible with that printer —
+    strongly recommended, as the unfiltered catalogue spans every vendor and
+    is very large.
+    """
+    return await _list_filaments(printer_id)
 
 @mcp.tool()
-async def list_processes() -> list[dict]:
-    """List available slicer process profiles (for explicit overrides)."""
-    return await _list_processes()
+async def list_processes(printer_id: str = "") -> list[dict]:
+    """List available slicer process profiles (for explicit overrides).
+
+    Pass printer_id to return only profiles compatible with that printer —
+    strongly recommended, as the unfiltered catalogue spans every vendor and
+    is very large.
+    """
+    return await _list_processes(printer_id)
 
 @mcp.tool()
 async def create_print_session(

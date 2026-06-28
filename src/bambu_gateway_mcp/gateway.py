@@ -63,11 +63,13 @@ class GatewayClient:
     async def get_ams(self, printer_id: str):
         return await self._get("/api/ams", params={"printer_id": printer_id})
 
-    async def list_filaments(self) -> list[dict]:
-        return await self._get("/api/slicer/filaments")
+    async def list_filaments(self, *, machine: str = "") -> list[dict]:
+        params = {"machine": machine} if machine else None
+        return await self._get("/api/slicer/filaments", params=params)
 
-    async def list_processes(self) -> list[dict]:
-        return await self._get("/api/slicer/processes")
+    async def list_processes(self, *, machine: str = "") -> list[dict]:
+        params = {"machine": machine} if machine else None
+        return await self._get("/api/slicer/processes", params=params)
 
     async def create_print_session(
         self, *, model_path: str, printer_id: str, slice: bool = False,
