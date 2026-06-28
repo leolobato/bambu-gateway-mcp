@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import os
 from typing import Any
 
 import httpx
@@ -70,3 +72,43 @@ class GatewayClient:
 
     async def list_processes(self) -> list[dict]:
         return await self._get("/api/slicer/processes")
+
+    async def create_print_session(
+        self, *, model_path: str, printer_id: str, slice: bool = False,
+        machine_profile: str = "", process_profile: str = "",
+        plate_type: str = "", plate_id: int | None = None,
+        copies: int | None = None, filament_profiles: dict | None = None,
+        process_overrides: dict | None = None,
+        filament_overrides: dict | None = None,
+    ) -> dict:
+        data: dict[str, str] = {
+            "printer_id": printer_id,
+            "slice": "true" if slice else "false",
+        }
+        if machine_profile:
+            data["machine_profile"] = machine_profile
+        if process_profile:
+            data["process_profile"] = process_profile
+        if plate_type:
+            data["plate_type"] = plate_type
+        if plate_id is not None:
+            data["plate_id"] = str(plate_id)
+        if copies is not None:
+            data["copies"] = str(copies)
+        if filament_profiles:
+            data["filament_profiles"] = json.dumps(filament_profiles)
+        if process_overrides:
+            data["process_overrides"] = json.dumps(process_overrides)
+        if filament_overrides:
+            data["filament_overrides"] = json.dumps(filament_overrides)
+        with open(model_path, "rb") as fh:
+            file_bytes = fh.read()
+        filename = os.path.basename(model_path)
+        files = {"file": (filename, file_bytes, "application/octet-stream")}
+        return await self._post("/api/print-sessions", data=data, files=files)
+
+    async def get_print_session(self, session_id: str) -> dict:
+        return await self._get(f"/api/print-sessions/{session_id}")
+
+    async def start_print(self, session_id: str) -> dict:
+        return await self._post(f"/api/print-sessions/{session_id}/print")
