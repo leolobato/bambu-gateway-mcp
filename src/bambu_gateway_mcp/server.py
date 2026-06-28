@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from typing import Awaitable, Callable
+
 from mcp.server.fastmcp import FastMCP
+from pydantic import BaseModel
 
 from .config import load_settings
 from .gateway import GatewayClient
@@ -60,6 +63,24 @@ async def _get_print_session(session_id: str) -> dict:
     return await get_gateway().get_print_session(session_id)
 
 
+class _ConfirmPrint(BaseModel):
+    confirm: bool
+
+
+async def _start_print(
+    session_id: str, confirm: Callable[[], Awaitable[bool]],
+) -> dict:
+    gw = get_gateway()
+    session = await gw.get_print_session(session_id)
+    if not session.get("sliced"):
+        return {"started": False, "reason": "session is not sliced yet"}
+    approved = await confirm()
+    if not approved:
+        return {"started": False, "reason": "not approved"}
+    result = await gw.start_print(session_id)
+    return {"started": True, "result": result}
+
+
 # --- MCP tool registrations (thin wrappers) ---
 
 @mcp.tool()
@@ -109,6 +130,32 @@ async def create_print_session(
 async def get_print_session(session_id: str) -> dict:
     """Get a print session's status (incl. whether it's sliced) and handoff_url."""
     return await _get_print_session(session_id)
+
+
+@mcp.tool()
+async def start_print(session_id: str, ctx) -> dict:
+    """Start printing a configured, sliced session — ASKS YOU TO APPROVE FIRST.
+
+    Prompts for explicit confirmation in this conversation (elicitation) and
+    only starts the print on an affirmative response. Declines / unsupported
+    clients → nothing is printed.
+    """
+    session = await get_gateway().get_print_session(session_id)
+
+    async def confirm() -> bool:
+        message = (
+            f"Start printing session {session_id} "
+            f"(printer {session.get('printer_id')}, status {session.get('status')})?"
+        )
+        try:
+            result = await ctx.elicit(message=message, schema=_ConfirmPrint)
+        except Exception:
+            return False  # elicitation unsupported → fail safe
+        action = getattr(result, "action", None)
+        data = getattr(result, "data", None)
+        return action == "accept" and bool(getattr(data, "confirm", False))
+
+    return await _start_print(session_id, confirm)
 
 
 def main() -> None:
