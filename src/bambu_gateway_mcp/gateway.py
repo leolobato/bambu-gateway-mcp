@@ -108,6 +108,16 @@ class GatewayClient:
         files = {"file": (filename, file_bytes, "application/octet-stream")}
         return await self._post("/api/print-sessions", data=data, files=files)
 
+    async def set_ams_filament(
+        self, *, printer_id: str, ams_id: int, tray_id: int,
+        setting_id: str, tray_color: str | None = None,
+    ) -> dict:
+        body: dict[str, str] = {"setting_id": setting_id}
+        if tray_color:
+            body["tray_color"] = tray_color
+        path = f"/api/printers/{printer_id}/ams/{ams_id}/tray/{tray_id}/filament"
+        return await self._post(path, json=body)
+
     async def get_print_session(self, session_id: str) -> dict:
         return await self._get(f"/api/print-sessions/{session_id}")
 

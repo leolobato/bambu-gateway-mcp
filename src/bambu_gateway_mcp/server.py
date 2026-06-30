@@ -72,6 +72,16 @@ async def _get_print_session(session_id: str) -> dict:
     return await get_gateway().get_print_session(session_id)
 
 
+async def _set_ams_filament(
+    *, printer_id: str, ams_id: int, tray_id: int,
+    setting_id: str, tray_color: str = "",
+) -> dict:
+    return await get_gateway().set_ams_filament(
+        printer_id=printer_id, ams_id=ams_id, tray_id=tray_id,
+        setting_id=setting_id, tray_color=tray_color or None,
+    )
+
+
 class _ConfirmPrint(BaseModel):
     confirm: bool
 
@@ -151,6 +161,29 @@ async def create_print_session(
 async def get_print_session(session_id: str) -> dict:
     """Get a print session's status (incl. whether it's sliced) and handoff_url."""
     return await _get_print_session(session_id)
+
+
+@mcp.tool()
+async def set_ams_filament(
+    printer_id: str, ams_id: int, tray_id: int,
+    setting_id: str, tray_color: str = "",
+) -> dict:
+    """Assign a slicer filament profile to one AMS tray on a printer.
+
+    setting_id comes from list_filaments (pass printer_id there to filter). The
+    gateway resolves the filament type, temperatures, and default colour from
+    the profile, so only setting_id is required. tray_color is an optional
+    8-char "RRGGBBAA" hex (no leading "#") to override the profile default and
+    keep the spool's real on-screen colour.
+
+    tray_id is the per-AMS slot 0..3 (NOT a global slot). For the external
+    spool pass ams_id=255 and tray_id=254. After success, re-poll get_ams to
+    see the updated tray state.
+    """
+    return await _set_ams_filament(
+        printer_id=printer_id, ams_id=ams_id, tray_id=tray_id,
+        setting_id=setting_id, tray_color=tray_color,
+    )
 
 
 @mcp.tool()

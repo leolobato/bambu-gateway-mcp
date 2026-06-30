@@ -30,6 +30,7 @@ The MCP server exposes the following tools:
 
 - **`list_printers`** — List configured printers (id, name, machine, online status)
 - **`get_ams(printer_id)`** — Get AMS tray/filament state for filament selection
+- **`set_ams_filament(printer_id, ams_id, tray_id, setting_id, tray_color="")`** — Assign a slicer filament profile to one AMS tray (`tray_id` is the per-AMS slot 0..3; `ams_id=255`/`tray_id=254` for the external spool)
 - **`list_filaments`** — Available slicer filament profiles
 - **`list_processes`** — Available slicer process profiles
 - **`create_print_session(model_path, printer_id, ...)`** — Configure a print from a local 3MF/STL file. Returns `job_id`, `sliced` status, and `handoff_url` to review/tweak in the browser.

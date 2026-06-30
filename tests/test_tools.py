@@ -22,6 +22,9 @@ class FakeGateway:
         return {"job_id": "J1", "sliced": kw.get("slice", False), "handoff_url": "u"}
     async def get_print_session(self, session_id):
         return {"job_id": session_id, "status": "ready", "sliced": True, "printer_id": "S1", "handoff_url": "u"}
+    async def set_ams_filament(self, *, printer_id, ams_id, tray_id, setting_id, tray_color=None):
+        self.calls.append(("set_ams_filament", printer_id, ams_id, tray_id, setting_id, tray_color))
+        return {"printer_id": printer_id, "command": "set_ams_filament"}
 
 
 @pytest.fixture
@@ -73,3 +76,18 @@ async def test_create_session_tool_forwards_params(fake):
     assert out["job_id"] == "J1"
     name, kw = fake.calls[-1]
     assert name == "create" and kw["printer_id"] == "S1" and kw["slice"] is True
+
+
+@pytest.mark.asyncio
+async def test_set_ams_filament_tool_forwards(fake):
+    out = await server._set_ams_filament(printer_id="S1", ams_id=0, tray_id=1, setting_id="GFL99")
+    assert out["command"] == "set_ams_filament"
+    # Empty tray_color is normalised to None on the wire.
+    assert ("set_ams_filament", "S1", 0, 1, "GFL99", None) in fake.calls
+
+
+@pytest.mark.asyncio
+async def test_set_ams_filament_tool_passes_tray_color(fake):
+    await server._set_ams_filament(
+        printer_id="S1", ams_id=0, tray_id=1, setting_id="GFL99", tray_color="FF0000FF")
+    assert ("set_ams_filament", "S1", 0, 1, "GFL99", "FF0000FF") in fake.calls
