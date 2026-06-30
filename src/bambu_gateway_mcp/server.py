@@ -193,8 +193,18 @@ async def start_print(session_id: str, ctx: Context) -> dict:
     Prompts for explicit confirmation in this conversation (elicitation) and
     only starts the print on an affirmative response. Declines / unsupported
     clients → nothing is printed.
+
+    Set REQUIRE_PRINT_CONFIRMATION=false (config) to skip the elicitation for
+    clients that don't support it — start_print then prints directly. The
+    not-sliced guard still applies.
     """
     session = await get_gateway().get_print_session(session_id)
+
+    if not load_settings().require_print_confirmation:
+        async def confirm() -> bool:
+            return True
+
+        return await _start_print(session_id, confirm, session=session)
 
     async def confirm() -> bool:
         message = (

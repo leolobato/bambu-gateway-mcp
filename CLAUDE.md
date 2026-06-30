@@ -44,11 +44,12 @@ Each tool exists twice in `server.py`:
 
 ### `start_print` and elicitation (safety-critical)
 
-`start_print` must never print without explicit user approval. The design separates approval from transport so it can be tested:
+By default `start_print` must never print without explicit user approval. The design separates approval from transport so it can be tested:
 - `_start_print(session_id, confirm, *, session=None)` takes a `confirm: Callable[[], Awaitable[bool]]`. It refuses if the session is not `sliced`, calls `confirm()`, and only POSTs the print on `True`.
 - The `@mcp.tool()` wrapper builds `confirm` from `ctx.elicit(...)` (FastMCP `Context`, injected as a parameter). **Any elicitation exception → return `False` (fail safe)** — clients that don't support elicitation never trigger a print.
+- The `require_print_confirmation` setting (env `REQUIRE_PRINT_CONFIRMATION`, default `True`) gates this. When `False`, the wrapper skips elicitation entirely and passes a `confirm` that returns `True` — for clients that can't elicit. This is a deliberate opt-out, so the not-sliced guard in `_start_print` is the only remaining safety check.
 
-When touching this path, preserve: the not-sliced guard, the fail-safe `except`, and the single session fetch passed into `_start_print(session=...)` to avoid a double round-trip.
+When touching this path, preserve: the not-sliced guard, the fail-safe `except`, the `require_print_confirmation` opt-out routing through `_start_print` (so the not-sliced guard still runs), and the single session fetch passed into `_start_print(session=...)` to avoid a double round-trip.
 
 ## Tests
 

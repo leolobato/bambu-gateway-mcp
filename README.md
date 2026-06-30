@@ -15,6 +15,7 @@ cp .env.example .env
 | Variable | Default | Description |
 |---|---|---|
 | `GATEWAY_BASE_URL` | — | URL of the bambu-gateway instance, e.g. `http://10.0.1.9:4844` |
+| `REQUIRE_PRINT_CONFIRMATION` | `true` | Whether `start_print` asks for confirmation via elicitation. Set `false` for clients that don't support elicitation (prints directly). |
 
 ## Running
 
@@ -47,4 +48,6 @@ The MCP server exposes the following tools:
 
 ## Safety
 
-**`start_print` always asks for explicit user approval in the conversation.** No print starts silently; the tool prompts for elicitation and only proceeds if the user confirms. Clients that don't support elicitation fail safe (no print).
+**`start_print` asks for explicit user approval in the conversation by default.** No print starts silently; the tool prompts for elicitation and only proceeds if the user confirms. Clients that don't support elicitation fail safe (no print).
+
+If your client can't elicit, set `REQUIRE_PRINT_CONFIRMATION=false` to let `start_print` print directly (the not-sliced guard still applies). Only do this when you trust the agent driving the printer.

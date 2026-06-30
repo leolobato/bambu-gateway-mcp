@@ -57,6 +57,13 @@ class StubContext:
         return _ElicitResult(self._action, self._confirm)
 
 
+class NoElicitContext:
+    """Fake Context for a client that does not support elicitation."""
+
+    async def elicit(self, *, message: str, schema):
+        raise RuntimeError("elicitation not supported")
+
+
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -133,3 +140,39 @@ async def test_start_print_tool_confirm_false_does_not_print(fake):
     result = await tool.run({"session_id": "J1"}, context=stub)
     assert result["started"] is False
     assert fake.printed == []
+
+
+@pytest.mark.asyncio
+async def test_start_print_failsafe_when_elicitation_unsupported(fake):
+    """Default (confirmation required): an unsupported elicit must not print."""
+    tool = mcp._tool_manager.get_tool("start_print")
+    result = await tool.run({"session_id": "J1"}, context=NoElicitContext())
+    assert result["started"] is False
+    assert fake.printed == []
+
+
+@pytest.mark.asyncio
+async def test_start_print_skips_confirmation_when_disabled(fake, monkeypatch):
+    """With REQUIRE_PRINT_CONFIRMATION=false, prints without elicitation."""
+    monkeypatch.setenv("REQUIRE_PRINT_CONFIRMATION", "false")
+    tool = mcp._tool_manager.get_tool("start_print")
+    result = await tool.run({"session_id": "J1"}, context=NoElicitContext())
+    assert result["started"] is True
+    assert "J1" in fake.printed
+
+
+@pytest.mark.asyncio
+async def test_start_print_still_refuses_unsliced_when_disabled(fake, monkeypatch):
+    """Disabling confirmation must NOT bypass the not-sliced guard."""
+    monkeypatch.setenv("REQUIRE_PRINT_CONFIRMATION", "false")
+
+    class UnslicedGateway(FakeGateway):
+        async def get_print_session(self, session_id):
+            d = await super().get_print_session(session_id)
+            d["sliced"] = False
+            return d
+
+    server.set_gateway(UnslicedGateway())
+    tool = mcp._tool_manager.get_tool("start_print")
+    result = await tool.run({"session_id": "J1"}, context=NoElicitContext())
+    assert result["started"] is False
